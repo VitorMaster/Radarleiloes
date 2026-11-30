@@ -458,7 +458,7 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
     {% if contact %}<a class="button" href="mailto:{{ contact }}?subject=Quero%20meu%20perfil%20no%20Radar%20de%20Leil%C3%B5es">Configurar meu perfil</a>{% endif %}
   </div>
   <div class="fine">
-    <p><b>{{ marca }}.</b> Fontes: {% for s, n in k.by_src.items() %}{{ src.get(s, s) }}{% if not loop.last %} · {% endif %}{% endfor %}. Dados captados em {{ hoje }}.</p>
+    <p><b>{{ marca }}.</b> Fontes: {% for s, n in k.by_src.items() %}{{ src.get(s, s) }}{% if not loop.last %} · {% endif %}{% endfor %}. Dados captados em {{ hoje }}.{% for s, d in stale %} {{ src.get(s, s) }}: site fora do ar ou bloqueando consultas automáticas; lotes com dados de {{ d }}, confirme no edital.{% endfor %}</p>
     <p style="margin-top:2.5mm">{{ disclaimer }} Preços e datas podem mudar: confira sempre o edital oficial e a matrícula atualizada.</p>
   </div>
   {%- set pg.n = pg.n + 1 -%}{{ folio(pg.n) }}

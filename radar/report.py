@@ -17,7 +17,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from importlib import resources
 from pathlib import Path
 
@@ -434,6 +434,19 @@ def radar_kpis(conn: sqlite3.Connection, radar: str, k: dict) -> dict:
     return k
 
 
+def stale_sources(conn: sqlite3.Connection, sources: list[str], hours: int = 30) -> list[tuple[str, str]]:
+    """Fontes cuja última captura bem-sucedida é antiga (ex.: site bloqueou o acesso).
+    Retorna [(fonte, 'dd/mm')] para avisar no rodapé que os lotes dela podem estar desatualizados."""
+    out = []
+    for sid in sources:
+        row = conn.execute("SELECT MAX(finished_at) FROM capture_runs WHERE source_id = ? AND ok = 1", (sid,)).fetchone()
+        if row and row[0]:
+            last = datetime.fromisoformat(row[0])
+            if datetime.now(timezone.utc) - last > timedelta(hours=hours):
+                out.append((sid, last.astimezone(timezone(timedelta(hours=-3))).strftime("%d/%m")))
+    return out
+
+
 def build_report(conn: sqlite3.Connection, out_dir: str | Path, pdf: bool | None = None,
                  mode: str = "completo", since: str | None = None, radar: str = "imoveis") -> dict:
     """radar: 'imoveis', 'veiculos' ou 'eletronicos' (três ferramentas independentes).
@@ -478,7 +491,7 @@ def build_report(conn: sqlite3.Connection, out_dir: str | Path, pdf: bool | None
         autos=vehicles(conn, "automovel", 16) if radar == "veiculos" else [],
         realized=realized(conn, 8, since if mode == "semanal" else None) if radar == "veiculos" else [],
         items=electronics(conn, 30) if radar == "eletronicos" else [],
-        k=k, uf_names=UF_NAMES, src=SOURCE_LABEL, hoje=data_extenso(today), fmt_date=fmt_date, fmt_area=fmt_area,
+        k=k, stale=stale_sources(conn, list(k.get('by_src', {}).keys())), uf_names=UF_NAMES, src=SOURCE_LABEL, hoje=data_extenso(today), fmt_date=fmt_date, fmt_area=fmt_area,
         brl=brl, disclaimer=DISCLAIMER, contact=os.environ.get("RADAR_CONTACT_EMAIL", ""),
         base=geo.CIDADE_BASE, raio=int(geo.RAIO_KM), ufs_inteiras=geo.UFS_INTEIRAS, uf_colors=UF_COLORS,
         mes_curto=MES_CURTO, edicao=today.strftime("%d.%m.%Y"), vlabel=VEHICLE_LABEL, klabel=KIND_LABEL,

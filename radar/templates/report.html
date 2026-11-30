@@ -258,7 +258,7 @@
 <!-- RODAPÉ -->
 <tr><td class="px" style="padding:34px 34px 30px;">
   <div style="height:1px;background:#2a2d34;"></div>
-  <p style="margin:18px 0 0;font:11px/1.6 {{ sans }};color:#7a756c;"><b style="color:#a39d92;">{{ marca }}.</b> Fontes: {% for s, n in k.by_src.items() %}{{ src.get(s, s) }}{% if not loop.last %} · {% endif %}{% endfor %}. Dados de {{ hoje }}. {% if radar == 'eletronicos' %}Busca em todo o Brasil: confira o local de retirada de cada lote.{% else %}Região: Espírito Santo e entorno de {{ base }} (MG e BA).{% endif %}</p>
+  <p style="margin:18px 0 0;font:11px/1.6 {{ sans }};color:#7a756c;"><b style="color:#a39d92;">{{ marca }}.</b> Fontes: {% for s, n in k.by_src.items() %}{{ src.get(s, s) }}{% if not loop.last %} · {% endif %}{% endfor %}. Dados de {{ hoje }}.{% for s, d in stale %} {{ src.get(s, s) }}: site fora do ar ou bloqueando consultas automáticas; lotes com dados de {{ d }}, confirme no edital.{% endfor %} {% if radar == 'eletronicos' %}Busca em todo o Brasil: confira o local de retirada de cada lote.{% else %}Região: Espírito Santo e entorno de {{ base }} (MG e BA).{% endif %}</p>
   <p style="margin:8px 0 0;font:11px/1.6 {{ sans }};color:#7a756c;">{{ disclaimer }} Confira sempre o edital oficial.</p>
 </td></tr>
 
