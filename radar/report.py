@@ -558,7 +558,10 @@ def _subject(radar: str, mode: str, k: dict, ch: dict | None, d: str) -> str:
             parts = [n(len(ch["new_items"]), "imóvel novo", "imóveis novos"),
                      n(len(ch["drops"]), "queda de preço", "quedas de preço")]
         else:
-            parts = [n(len(ch["new_items"]), "lote novo no radar", "lotes novos no radar"),
+            by = {c: sum(1 for x in ch["new_items"] if (x.get("condition") or "novo") == c) for c in ("novo", "seminovo", "risco")}
+            parts = [n(by["novo"], "eletrônico novo", "eletrônicos novos"),
+                     n(by["seminovo"], "seminovo/reembalado", "seminovos/reembalados"),
+                     n(by["risco"], "devolução de alto risco", "devoluções de alto risco"),
                      n(len(ch["drops"]), "queda de preço", "quedas de preço")]
         parts.append(n(len(ch["closed"]), "lote encerrado", "lotes encerrados"))
         parts = [x for x in parts if not x.startswith("0 ")] or ["sem novidades"]
