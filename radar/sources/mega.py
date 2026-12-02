@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
-from ..eletronicos import kind_of, new_evidence
+from ..eletronicos import condition_of, keep_risco, kind_of
 from ..models import EletronicoInfo, ImovelInfo, Lot, VeiculoInfo
 from ..vehicles import classify
 from .base import Source
@@ -173,9 +173,9 @@ class MegaSource(Source):
 
 class MegaEletronicosSource(MegaSource):
     may_be_empty = True  # o filtro "só novos" pode, legitimamente, não deixar nada
-    """Eletrônicos do Mega Leilões (bens de consumo), com a regra do radar: só itens novos."""
+    """Eletrônicos do Mega Leilões (bens de consumo): novos, seminovos/reembalados e alto risco."""
     id = "mega_eletronicos"
-    name = "Mega Leilões — eletrônicos novos"
+    name = "Mega Leilões — eletrônicos"
     scopes = ("BR",)
     include_electronics = True
     LISTINGS = ("https://www.megaleiloes.com.br/bens-de-consumo/eletronicos?pagina={page}",
@@ -199,8 +199,9 @@ class MegaEletronicosSource(MegaSource):
                 self.enrich(lot, self.get(lot.url).text)
             except Exception as exc:  # noqa: BLE001
                 print(f"  mega_eletronicos: detalhe indisponível para {lot.external_id}: {exc}")
-            is_new, proof = new_evidence(lot.title, lot.description or "")
-            if is_new:  # regra única do radar de eletrônicos
-                lot.eletronico.condition_proof = proof
-                out.append(lot)
+            condition, proof = condition_of(f"{lot.title}\n{lot.description or ''}")
+            if not condition or (condition == "risco" and not keep_risco(lot.appraisal_value, lot.min_bid)):
+                continue  # fora das três faixas do radar de eletrônicos
+            lot.eletronico.condition, lot.eletronico.condition_proof = condition, proof
+            out.append(lot)
         return out

@@ -306,6 +306,24 @@ def test_new_only_rule():
     assert not new_evidence("TV 50 polegadas nova com defeito")[0]
 
 
+def test_condition_tiers():
+    from radar.eletronicos import condition_of, keep_risco
+    general = ("Itens provenientes de logística reversa. Bens no estado de conservação, sem garantia de "
+               "funcionamento. Os itens podem apresentar avarias, podendo estar bloqueados e podendo ser sucata.")
+    assert condition_of("Notebook novo lacrado")[0] == "novo"
+    assert condition_of("iPhone 13 seminovo")[0] == "seminovo"
+    assert condition_of("Notebook Dell reembalado, testado e funcionando")[0] == "seminovo"
+    assert condition_of("TV 55 de vitrine")[0] == "seminovo"
+    # aviso-padrão do leiloeiro não é defeito do lote, mas leva à faixa de alto risco
+    assert condition_of("Monitor gamer Asus 24", general)[0] == "risco"
+    assert condition_of("iPhone 7 seminovo", general)[0] == "risco"      # seminovo vendido no estado: risco
+    # defeito descrito no próprio lote elimina sempre
+    assert condition_of("Apple iPad 1 com avaria", general)[0] is None
+    assert condition_of("Celular com tela trincada seminovo")[0] is None
+    assert condition_of("Celular LG K22")[0] is None                     # sem informação: fora
+    assert keep_risco(3790, 282) and not keep_risco(800, 50) and not keep_risco(3000, 1500) and not keep_risco(None, 10)
+
+
 def test_kwara_only_new(conn):
     from radar.sources.kwara import KwaraSource
     cards = KwaraSource.parse_cards(_fx("kwara_card.html"))
@@ -317,7 +335,7 @@ def test_kwara_only_new(conn):
     assert lot.auction_date == "2026-12-05T14:00" and lot.eletronico.condition == "novo"
     rev = KwaraSource().parse_item(_fx("kwara_item_reversa.html"), "/bens/notebook-dell-latitude-1760000000000000002",
                                    cards["/bens/notebook-dell-latitude-1760000000000000002"])
-    assert rev is None  # logística reversa nunca entra
+    assert rev is None or rev.eletronico.condition == "risco"  # logística reversa: nunca como novo
     run_capture(conn, KwaraSource(), "BR", [lot])
     assert conn.execute("SELECT kind, condition FROM lot_eletronico").fetchone()["condition"] == "novo"
     run_capture(conn, KwaraSource(), "BR", [lot.__class__(**{**lot.__dict__, "external_id": "x2"})])
@@ -345,7 +363,7 @@ def test_three_independent_reports(conn, tmp_path, monkeypatch):
         if radar == "veiculos":
             assert "Honda CG 160 Fan 2021" in html and "iPhone" not in html
         if radar == "eletronicos":
-            assert "iPhone 15" in html and "Só itens novos" in html or "só itens novos" in html.lower()
+            assert "iPhone 15" in html and "Como o radar classifica" in html
     assert subjects["imoveis"].startswith("Radar Leilões Imóveis")
     assert subjects["veiculos"].startswith("Radar Leilões Automóveis")
     assert subjects["eletronicos"].startswith("Radar Leilões Eletrônicos")

@@ -27,7 +27,7 @@ from . import geo
 from .digest import DISCLAIMER, brl, env
 from .queries import BASE as LOT_QUERY, _decorate
 from .sources.base import USER_AGENT
-from .eletronicos import KIND_LABEL
+from .eletronicos import CONDITION_LABEL, KIND_LABEL, RISCO_MIN_DESCONTO, RISCO_MIN_MERCADO
 from .vehicles import LABEL as VEHICLE_LABEL
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
@@ -231,10 +231,14 @@ def changes(conn: sqlite3.Connection, since: str, radar: str = "imoveis") -> dic
             "closed": closed, "new_veh": new_veh, "total": len(new_items) + len(drops) + len(closed)}
 
 
-def electronics(conn: sqlite3.Connection, n: int = 30) -> list[dict]:
-    """Eletrônicos NOVOS abertos (todo o Brasil): maior desconto sobre o valor de mercado primeiro."""
-    return _lots(conn, "l.category='eletronico' AND l.lot_count IS NULL", [],
-                 "l.discount_pct DESC NULLS LAST, l.min_bid ASC", n, area=False)
+def electronics(conn: sqlite3.Connection, n: int = 30, condition: str | None = "novo") -> list[dict]:
+    """Eletrônicos abertos (todo o Brasil) de uma faixa de condição ('novo', 'seminovo', 'risco';
+    None = todas): maior desconto sobre o valor de mercado primeiro."""
+    where, args = "l.category='eletronico' AND l.lot_count IS NULL", []
+    if condition:
+        where += " AND COALESCE(e.condition, 'novo') = ?"
+        args.append(condition)
+    return _lots(conn, where, args, "l.discount_pct DESC NULLS LAST, l.min_bid ASC", n, area=False)
 
 
 def vehicle_agenda(conn: sqlite3.Connection) -> list[dict]:
@@ -429,8 +433,12 @@ def radar_kpis(conn: sqlite3.Connection, radar: str, k: dict) -> dict:
             """SELECT COUNT(*) n, AVG(CASE WHEN discount_pct > 0 THEN discount_pct END) avgd, MIN(min_bid) minp,
                       COUNT(DISTINCT e.kind) kinds
                FROM lots l LEFT JOIN lot_eletronico e ON e.lot_id = l.id
-               WHERE l.status='aberto' AND l.category='eletronico'""").fetchone()
-        return {**k, "el_total": row["n"], "el_avgd": row["avgd"], "el_minp": row["minp"], "el_kinds": row["kinds"]}
+               WHERE l.status='aberto' AND l.category='eletronico' AND COALESCE(e.condition, 'novo') = 'novo'""").fetchone()
+        by_cond = dict(conn.execute(
+            """SELECT COALESCE(e.condition, 'novo'), COUNT(*) FROM lots l LEFT JOIN lot_eletronico e ON e.lot_id = l.id
+               WHERE l.status='aberto' AND l.category='eletronico' AND l.lot_count IS NULL GROUP BY 1""").fetchall())
+        return {**k, "el_total": row["n"], "el_avgd": row["avgd"], "el_minp": row["minp"], "el_kinds": row["kinds"],
+                "el_semi": by_cond.get("seminovo", 0), "el_risco": by_cond.get("risco", 0)}
     return k
 
 
@@ -466,8 +474,9 @@ def build_report(conn: sqlite3.Connection, out_dir: str | Path, pdf: bool | None
         else:
             highlights = pick_highlights(conn)
     elif radar == "eletronicos":
-        pool = (ch["new_items"] if ch and mode == "atualizacao" else electronics(conn, 30))
-        highlights = [h for h in pool if h.get("photo_url")][:6]
+        pool = (ch["new_items"] if ch and mode == "atualizacao"
+                else electronics(conn, 30) + electronics(conn, 30, "seminovo"))
+        highlights = [h for h in pool if h.get("photo_url") and h.get("condition") != "risco"][:6]
     else:
         highlights = []
     seen_hashes: set[str] = set()
@@ -491,6 +500,9 @@ def build_report(conn: sqlite3.Connection, out_dir: str | Path, pdf: bool | None
         autos=vehicles(conn, "automovel", 16) if radar == "veiculos" else [],
         realized=realized(conn, 8, since if mode == "semanal" else None) if radar == "veiculos" else [],
         items=electronics(conn, 30) if radar == "eletronicos" else [],
+        items_semi=electronics(conn, 30, "seminovo") if radar == "eletronicos" else [],
+        items_risco=electronics(conn, 15, "risco") if radar == "eletronicos" else [],
+        cond_label=CONDITION_LABEL, risco_min=RISCO_MIN_MERCADO, risco_desc=RISCO_MIN_DESCONTO,
         k=k, stale=stale_sources(conn, list(k.get('by_src', {}).keys())), uf_names=UF_NAMES, src=SOURCE_LABEL, hoje=data_extenso(today), fmt_date=fmt_date, fmt_area=fmt_area,
         brl=brl, disclaimer=DISCLAIMER, contact=os.environ.get("RADAR_CONTACT_EMAIL", ""),
         base=geo.CIDADE_BASE, raio=int(geo.RAIO_KM), ufs_inteiras=geo.UFS_INTEIRAS, uf_colors=UF_COLORS,
@@ -546,7 +558,7 @@ def _subject(radar: str, mode: str, k: dict, ch: dict | None, d: str) -> str:
             parts = [n(len(ch["new_items"]), "imóvel novo", "imóveis novos"),
                      n(len(ch["drops"]), "queda de preço", "quedas de preço")]
         else:
-            parts = [n(len(ch["new_items"]), "eletrônico novo", "eletrônicos novos"),
+            parts = [n(len(ch["new_items"]), "lote novo no radar", "lotes novos no radar"),
                      n(len(ch["drops"]), "queda de preço", "quedas de preço")]
         parts.append(n(len(ch["closed"]), "lote encerrado", "lotes encerrados"))
         parts = [x for x in parts if not x.startswith("0 ")] or ["sem novidades"]
@@ -558,10 +570,13 @@ def _subject(radar: str, mode: str, k: dict, ch: dict | None, d: str) -> str:
     if radar == "veiculos":
         return f"{marca} · Varredura completa {d}: {k['automoveis']} carros e {k['motos']} motos na sua região"
     if radar == "eletronicos":
-        n = k["el_total"]
-        return f"{marca} · Varredura completa {d}: " + (f"{n} eletrônico novo em leilão" if n == 1 else
-                                                         f"{n} eletrônicos novos em leilão" if n else
-                                                         "nenhum eletrônico novo em leilão hoje")
+        n, semi, risco = k["el_total"], k.get("el_semi", 0), k.get("el_risco", 0)
+        parts = [f"{n} eletrônico novo" if n == 1 else f"{n} eletrônicos novos" if n else "nenhum eletrônico novo"]
+        if semi:
+            parts.append(f"{semi} seminovo{'s' if semi > 1 else ''}/reembalado{'s' if semi > 1 else ''}")
+        if risco:
+            parts.append(f"{risco} devoluç{'ões' if risco > 1 else 'ão'} de alto risco")
+        return f"{marca} · Varredura completa {d}: " + ", ".join(parts)
     return f"{marca} · Varredura completa {d}: {k['d40']} imóveis com 40%+ de desconto na sua região"
 
 

@@ -58,7 +58,7 @@ Variáveis de ambiente: `RADAR_DB` (padrão `data/radar.db`), `RADAR_MODEL`, `RA
 |---|---|---|---|
 | **Radar Leilões Imóveis** | Caixa, Portal Zuk, Mega Leilões | ES inteiro + entorno de São Mateus (MG/BA) | próprio (`RADAR_EMAIL_IMOVEIS`) |
 | **Radar Leilões Automóveis** | Detran-BA (veículo a veículo), ES Leilões, Mega Leilões | ES inteiro + entorno de São Mateus | próprio (`RADAR_EMAIL_VEICULOS`) |
-| **Radar Leilões Eletrônicos** | Kwara, Mega Leilões (bens de consumo) | todo o Brasil, **só itens novos** | próprio (`RADAR_EMAIL_ELETRONICOS`) |
+| **Radar Leilões Eletrônicos** | Kwara, Mega Leilões (bens de consumo) | todo o Brasil; **novos**, **seminovos/reembalados** e **devoluções de alto risco** (mercado ≥ R$ 1.000 e desconto ≥ 70%) | próprio (`RADAR_EMAIL_ELETRONICOS`) |
 
 A captura roda uma vez por dia para todas as fontes; cada radar gera o seu relatório, o seu PDF e o seu e-mail
 (`data/relatorio/<radar>/`). Sem `RADAR_EMAIL_*`, todos vão para `RADAR_EMAIL`/`RADAR_CONTACT_EMAIL`.

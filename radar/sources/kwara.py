@@ -1,9 +1,10 @@
 """Kwara (camada 1): plataforma com leiloeiros oficiais (JUCESP) que vende estoques de varejo
 e indústria — inclusive "queima de estoque" (produtos novos) — e "logística reversa" (devoluções).
 
-Usado no RADAR DE ELETRÔNICOS. Regra do cliente: só itens NOVOS. Por isso cada lote de
-eletrônico tem a página do item lida e passa por `eletronicos.new_evidence`: logística
-reversa, "no estado", usado, defeito etc. ficam de fora; sem evidência positiva, também.
+Usado no RADAR DE ELETRÔNICOS, em três faixas (ver `eletronicos.condition_of`): novo,
+seminovo/reembalado e alto risco (devoluções/"no estado", só itens de valor com desconto alto).
+A página do item é separada em texto do lote e "Observações gerais" (aviso-padrão da Kwara,
+igual em todos os lotes), para que o aviso genérico não seja lido como defeito do lote.
 
 Lê apenas páginas públicas (robots.txt permite tudo, exceto *.php).
 """
@@ -12,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
-from ..eletronicos import kind_of, new_evidence
+from ..eletronicos import condition_of, keep_risco, kind_of
 from ..models import EletronicoInfo, Lot
 from ..vehicles import pretty_city
 from .base import Source
@@ -26,7 +27,7 @@ CARD_LINK = re.compile(r'href="(/bens/[a-z0-9-]+)"')
 
 
 class KwaraSource(Source):
-    may_be_empty = True  # o filtro "só novos" pode, legitimamente, não deixar nada
+    may_be_empty = True  # os filtros de condição podem, legitimamente, não deixar nada
     id = "kwara"
     name = "Kwara — eletrônicos novos (queima de estoque)"
     layer = 1
@@ -85,9 +86,11 @@ class KwaraSource(Source):
         # texto que descreve o lote e o evento (não o rodapé do site, que cita "Logística Reversa" no menu)
         main = joined.split("Kwara\nBlog")[0]
         event = next((ln for ln in lines if re.search(r"\(K-\d+\)$", ln)), "")
-        is_new, proof = new_evidence(title, event, main)
-        if not is_new:
-            return None  # regra única: só itens novos
+        cut = re.search(r"(?im)^observa[çc][õo]es gerais", main)
+        specific, general = (main[:cut.start()], main[cut.start():]) if cut else (main, "")
+        condition, proof = condition_of(f"{title}\n{event}\n{specific}", general)
+        if not condition:
+            return None
         market = re.search(r"Valor de Mercado:\s*\nR\$\s*([\d.]+,\d{2})", joined)
         place = re.search(r"Local de retirada:\s*\n([^\n]+)", joined)
         city = uf = None
@@ -108,16 +111,18 @@ class KwaraSource(Source):
         img = re.search(r'src="(https://cdn\.kwara\.com\.br/lot-images/[^"]+)"', html)
         current = card.get("value")
         market_v = parse_brl(market.group(1)) if market else None
+        if condition == "risco" and not keep_risco(market_v, current):
+            return None  # alto risco só vale a pena em item de valor com desconto alto
         return Lot(
             source_id=self.id, external_id=slug.rsplit("-", 1)[-1], category="eletronico", url=BASE + slug,
             title=title.split(" | ")[0][:140], leiloeiro=self.leiloeiro, comitente=event.split(" (K-")[0][:90] or None,
             sale_type=f"Leilão Kwara{' · lote ' + lote.group(1) if lote else ''}", auction_date=auction_date,
             appraisal_value=market_v, min_bid=current, city=city, uf=uf or card.get("uf"),
             photo_url=(img.group(1).replace(".thumbnail.", ".") if img else None),
-            description=f"{title}. Evento: {event or 'n/i'}. Evidência de novo: {proof}. "
+            description=f"{title}. Evento: {event or 'n/i'}. Condição: {proof}. "
                         f"Retirada: {place.group(1) if place else 'n/i'}.",
             eletronico=EletronicoInfo(kind=kind, brand=brand.group(1).strip() if brand else None,
                                       model=model.group(1).strip() if model else None,
                                       quantity=int(qty.group(1)) if qty else None, market_value=market_v,
-                                      condition="novo", condition_proof=proof),
+                                      condition=condition, condition_proof=proof),
         )

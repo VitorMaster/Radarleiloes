@@ -32,11 +32,21 @@ Antes de pôr qualquer captador em produção, confira cada item abaixo e regist
 | 3 | TJES, TJMG, TJBA (leiloeiros nomeados) | diários da Justiça | próximo |
 | 4 | Frazão e leiloeiros regionais | listagens públicas | próximo |
 
-## Radar de eletrônicos (só itens novos)
+## Radar de eletrônicos (três faixas de condição)
+
+Regras em `radar/eletronicos.py` (`condition_of`):
+
+- **Novo**: lacrado, na caixa, sem uso ou queima de estoque, sem nenhum sinal de uso.
+- **Seminovo / reembalado**: o próprio lote diz seminovo, reembalado, open box, caixa aberta, vitrine/mostruário,
+  recondicionado ou testado e funcionando, e não é vendido "no estado"/sem garantia.
+- **Alto risco**: devoluções (logística reversa) e lotes "no estado", só com valor de mercado ≥ R$ 1.000 e
+  desconto ≥ 70% (`keep_risco`). Aparecem numa seção separada, com aviso.
+- Defeito descrito **no próprio lote** (quebrado, trincado, não liga, com avaria, bloqueado, para peças) elimina sempre.
+  Os avisos-padrão do leiloeiro ("podem apresentar avarias…") ficam em `general` e não contam como defeito.
 
 | Fonte | Como captamos | Status |
 |---|---|---|
-| **Kwara** (leiloeiros JUCESP; queima de estoque de varejo/indústria) | categorias públicas + página do item; logística reversa e "no estado" descartados | ✅ ao vivo |
-| **Mega Leilões — bens de consumo** | listagem pública + detalhe, com o mesmo filtro | ✅ ao vivo |
+| **Kwara** (leiloeiros JUCESP; queima de estoque de varejo/indústria) | categorias públicas + página do item; texto do lote separado das "Observações gerais" | ✅ ao vivo |
+| **Mega Leilões — bens de consumo** | listagem pública + detalhe, com as mesmas três faixas | ✅ ao vivo |
 | **Receita Federal (SLE)** — mercadorias apreendidas, em geral novas | o portal público usa uma interface interna; o acesso automatizado foi bloqueado pela política de permissões desta sessão | ⏸ aguardando autorização |
 | Correios (Licitações-e) | exige login | ⛔ |

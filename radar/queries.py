@@ -14,7 +14,7 @@ SELECT l.*, s.name AS source_name, s.verified AS source_verified,
        r.level AS risk_level, r.reasons AS risk_reasons, r.needs_review, r.human_reviewed,
        i.property_type, i.area_total_m2, i.area_privativa_m2, i.bedrooms, i.occupied, i.judicial,
        v.brand, v.model, v.year, v.classification, v.vehicle_type,
-       e.kind, e.market_value, e.condition_proof, e.quantity
+       e.kind, e.market_value, e.condition, e.condition_proof, e.quantity
 FROM lots l
 JOIN sources s ON s.id = l.source_id
 LEFT JOIN conservation c ON c.lot_id = l.id

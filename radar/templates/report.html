@@ -43,7 +43,7 @@
   {%- for v in items %}{{ row(v, (v.city ~ '/' ~ v.uf) ~ ' · ' ~ (v.classification|default('', true)|capitalize) ~ (' · ' ~ fmt_date(v.auction_date) if v.auction_date else '') ~ ' · ' ~ src.get(v.source_id, v.source_id), brl(v.min_bid), 'lance mínimo', '') }}{% endfor %}
 {%- endmacro -%}
 {%- macro erows(items) -%}
-  {%- for v in items %}{{ row(v, klabel.get(v.kind, 'Eletrônico') ~ ' · ' ~ ((v.city ~ '/') if v.city else '') ~ (v.uf or '') ~ ' · ' ~ src.get(v.source_id, v.source_id) ~ (' · ' ~ fmt_date(v.auction_date) if v.auction_date else ''), brl(v.min_bid), ('referência <s>' ~ brl(v.market_value or v.appraisal_value) ~ '</s>') if (v.market_value or v.appraisal_value) else 'lance atual', ('-%.0f%%'|format(v.discount_pct)) if v.discount_pct and v.discount_pct > 0 else '') }}{% endfor %}
+  {%- for v in items %}{{ row(v, klabel.get(v.kind, 'Eletrônico') ~ ((' · ' ~ cond_label.get(v.condition)|lower) if v.condition and v.condition != 'novo' else '') ~ ' · ' ~ ((v.city ~ '/') if v.city else '') ~ (v.uf or '') ~ ' · ' ~ src.get(v.source_id, v.source_id) ~ (' · ' ~ fmt_date(v.auction_date) if v.auction_date else ''), brl(v.min_bid), ('referência <s>' ~ brl(v.market_value or v.appraisal_value) ~ '</s>') if (v.market_value or v.appraisal_value) else 'lance atual', ('-%.0f%%'|format(v.discount_pct)) if v.discount_pct and v.discount_pct > 0 else '') }}{% endfor %}
 {%- endmacro -%}
 <body style="margin:0;padding:0;background:{{ onyx }};">
 <div style="display:none;max-height:0;overflow:hidden;">{{ marca }} · {{ mode_label }} · {{ edicao }}</div>
@@ -70,7 +70,7 @@
   <p style="margin:18px 0 0;font:16px/1.6 {{ sans }};color:#bdb6aa;"><b style="color:{{ ivory }};">{{ k.automoveis }} automóveis e {{ k.motos }} motocicletas</b> em leilões oficiais no Espírito Santo e no entorno de {{ base }}, com o preço que lotes parecidos realmente alcançaram.</p>
   {%- elif radar == 'eletronicos' %}
   <h1 class="hero" style="margin:0;font:700 40px/1.05 {{ serif }};color:{{ ivory }};letter-spacing:-.5px;">Tecnologia nova<br><i style="font-weight:400;color:{{ gold }};">abaixo do preço de loja</i>.</h1>
-  <p style="margin:18px 0 0;font:16px/1.6 {{ sans }};color:#bdb6aa;">Celulares, notebooks, computadores e eletrônicos em leilão. <b style="color:{{ ivory }};">Regra única: só itens novos</b> — lacrados, na caixa ou de estoque de fábrica. Devoluções, usados e "no estado" ficam de fora.</p>
+  <p style="margin:18px 0 0;font:16px/1.6 {{ sans }};color:#bdb6aa;">Celulares, notebooks, computadores e eletrônicos em leilão, separados por condição: <b style="color:{{ ivory }};">novos</b> (lacrados, na caixa ou de estoque de fábrica), <b style="color:{{ ivory }};">seminovos e reembalados</b> com o estado descrito no lote e, à parte, <b style="color:{{ ivory }};">devoluções de alto risco</b> com desconto acima de {{ '%.0f'|format(risco_desc) }}%.</p>
   {%- else %}
   <h1 class="hero" style="margin:0;font:700 40px/1.05 {{ serif }};color:{{ ivory }};letter-spacing:-.5px;">Onde o desconto<br><i style="font-weight:400;color:{{ gold }};">encontra</i> a decisão.</h1>
   <p style="margin:18px 0 0;font:16px/1.6 {{ sans }};color:#bdb6aa;"><b style="color:{{ ivory }};">{{ k.total }} imóveis em leilão</b> no Espírito Santo e no entorno de {{ base }}, com desconto, ocupação e risco jurídico avaliados.</p>
@@ -87,7 +87,7 @@
 {%- elif radar == 'veiculos' %}
   {%- set kp = [(k.automoveis, 'automóveis<br>em leilão'), (k.motos, 'motos<br>em leilão'), (k.editais, 'editais<br>oficiais'), (k.arrematados, 'preços<br>realizados')] -%}
 {%- elif radar == 'eletronicos' %}
-  {%- set kp = [(k.el_total, 'itens novos<br>em leilão'), (('%.0f%%'|format(k.el_avgd)) if k.el_avgd else '—', 'desconto médio<br>s/ mercado'), (brl(k.el_minp) if k.el_minp else '—', 'lance<br>a partir de'), (k.el_kinds, 'tipos de<br>aparelho')] -%}
+  {%- set kp = [(k.el_total, 'itens novos<br>em leilão'), (k.el_semi, 'seminovos /<br>reembalados'), (k.el_risco, 'devoluções<br>alto risco'), (('%.0f%%'|format(k.el_avgd)) if k.el_avgd else '—', 'desconto médio<br>dos novos')] -%}
 {%- else %}
   {%- set kp = [(k.total, 'imóveis na<br>sua área'), (k.d40, 'com 40%+<br>de desconto'), ('%.0f%%'|format(k.maxd or 0), 'maior<br>desconto'), (k.cidades, 'cidades com<br>oportunidades')] -%}
 {%- endif %}
@@ -106,11 +106,11 @@
 <tr><td style="background:{{ paper }};border-radius:14px 14px 0 0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 
-{%- if (upd and (not ch or ch.total == 0)) or (radar == 'eletronicos' and not upd and not items) %}
+{%- if (upd and (not ch or ch.total == 0)) or (radar == 'eletronicos' and not upd and not (items or items_semi or items_risco)) %}
 <tr><td class="px" style="padding:40px 34px 10px;">
   <div style="font:700 10px/1 {{ sans }};color:{{ golddeep }};letter-spacing:4px;text-transform:uppercase;">{{ 'Hoje' if upd else 'Nesta edição' }}</div>
   <h2 style="margin:10px 0 0;font:700 26px/1.2 {{ serif }};color:{{ ink }};">Nenhuma novidade <i style="font-weight:400;color:{{ golddeep }};">{{ 'desde o último envio' if upd else 'que passe na regra' }}</i></h2>
-  <p style="margin:10px 0 0;font:14px/1.6 {{ sans }};color:{{ muted }};">{% if radar == 'eletronicos' %}As fontes foram verificadas e nenhum novo eletrônico lacrado, na caixa ou de estoque de fábrica entrou em leilão. Lotes de devolução, usados ou "no estado" continuam descartados, como manda a regra do radar; os lotes novos já listados seguem abertos.{% else %}As fontes foram verificadas e nada mudou. Os lotes abertos continuam disponíveis; o panorama completo chega na segunda-feira.{% endif %}</p>
+  <p style="margin:10px 0 0;font:14px/1.6 {{ sans }};color:{{ muted }};">{% if radar == 'eletronicos' %}As fontes foram verificadas e nenhum lote novo, seminovo/reembalado ou devolução de valor com desconto alto entrou em leilão. Os lotes já listados seguem abertos.{% else %}As fontes foram verificadas e nada mudou. Os lotes abertos continuam disponíveis; o panorama completo chega na segunda-feira.{% endif %}</p>
 </td></tr>
 {%- endif %}
 
@@ -126,7 +126,7 @@
     <tr><td style="padding:20px 22px 22px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         <td valign="top">
-          <div style="font:600 10px/1 {{ sans }};color:{{ muted }};letter-spacing:2px;text-transform:uppercase;">{{ klabel.get(h.kind, 'Eletrônico') ~ ' · novo' if radar == 'eletronicos' else uf_names.get(h.uf, h.uf) }}</div>
+          <div style="font:600 10px/1 {{ sans }};color:{{ muted }};letter-spacing:2px;text-transform:uppercase;">{{ klabel.get(h.kind, 'Eletrônico') ~ ' · ' ~ cond_label.get(h.condition or 'novo', 'Novo')|lower if radar == 'eletronicos' else uf_names.get(h.uf, h.uf) }}</div>
           <div style="font:700 21px/1.2 {{ serif }};color:{{ ink }};margin-top:8px;">{{ h.title }}</div>
           <div style="font:13px/1.45 {{ sans }};color:{{ muted }};margin-top:4px;">{% if radar == 'eletronicos' %}Retirada em {{ h.city or '—' }}/{{ h.uf or '—' }}{% if h.condition_proof %} · {{ h.condition_proof|capitalize }}{% endif %}{% else %}{% if h.neighborhood %}{{ h.neighborhood }} · {% endif %}{{ h.city }}/{{ h.uf }}{% if h.area_txt %} · {{ h.area_txt }}{% endif %}{% if h.bedrooms %} · {{ h.bedrooms }} quartos{% endif %}{% endif %}</div>
         </td>
@@ -150,7 +150,7 @@
         </td>
         <td class="stack" valign="top" style="padding:14px 0 0 0;font:13px/1.5 {{ sans }};color:{{ ink }};">
           {%- if radar == 'eletronicos' %}
-          {{ pill('Novo', '#e5f3ea', '#2f8f5b') }}
+          {%- set c = h.condition or 'novo' %}{{ pill(cond_label.get(c, 'Novo'), {'novo': '#e5f3ea', 'seminovo': '#e6eef8', 'risco': '#f8e3df'}.get(c), {'novo': '#2f8f5b', 'seminovo': '#2d5e9e', 'risco': '#b6412f'}.get(c)) }}
           {%- else %}
           {{ pill({'baixo': 'Risco baixo', 'medio': 'Risco médio', 'alto': 'Risco alto'}.get(h.risk_level, 'Risco a confirmar'), {'baixo': '#e5f3ea', 'medio': '#fbf0dc', 'alto': '#f8e3df'}.get(h.risk_level, '#eceae4'), {'baixo': '#2f8f5b', 'medio': '#b7791f', 'alto': '#b6412f'}.get(h.risk_level, '#5f636b')) }}
           {%- if h.occupied == 0 %}{{ pill('Desocupado', '#e5f3ea', '#2f8f5b') }}{% elif h.occupied == 1 %}{{ pill('Ocupado', '#fbf0dc', '#b7791f') }}{% endif %}
@@ -226,13 +226,25 @@
 
 {#- ===== ELETRÔNICOS ===== #}
 {%- if radar == 'eletronicos' %}
-{%- set el = (ch.new_items if upd and ch else items) -%}
+{%- set el = (ch.new_items if upd and ch else (items + items_semi + items_risco)) -%}
 {%- set rest = el|reject('in', email_highlights)|list -%}
-{%- if rest %}
-{{ section('Itens novos', 'Todos os eletrônicos', 'novos no radar' if upd else 'em leilão') }}
-<tr><td class="px" style="padding:10px 34px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">{{ erows(rest[:15]) }}</table></td></tr>
+{%- set r_novo = rest|selectattr('condition', 'in', ['novo', None])|list -%}
+{%- set r_semi = rest|selectattr('condition', 'equalto', 'seminovo')|list -%}
+{%- set r_risco = rest|selectattr('condition', 'equalto', 'risco')|list -%}
+{%- if r_novo %}
+{{ section('Itens novos', 'Eletrônicos', 'novos no radar' if upd else 'novos em leilão') }}
+<tr><td class="px" style="padding:10px 34px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">{{ erows(r_novo[:15]) }}</table></td></tr>
 {%- endif %}
-<tr><td class="px" style="padding:24px 34px 0;"><p style="margin:0;font:12px/1.6 {{ sans }};color:{{ muted }};"><b style="color:{{ ink }};">Como o radar decide que é novo:</b> só entram lotes descritos como novos, lacrados, na caixa/embalagem original, sem uso ou vindos de queima de estoque de fábrica/varejo. Qualquer sinal de uso (devolução/logística reversa, "no estado", seminovo, vitrine, defeito, avaria, bloqueado) elimina o lote. Confira sempre o edital e a descrição completa antes do lance.</p></td></tr>
+{%- if r_semi %}
+{{ section('Seminovos', 'Seminovos', 'e reembalados') }}
+<tr><td class="px" style="padding:10px 34px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">{{ erows(r_semi[:12]) }}</table></td></tr>
+{%- endif %}
+{%- if r_risco %}
+{{ section('Alto risco', 'Devoluções de loja', 'com desconto alto') }}
+<tr><td class="px" style="padding:12px 34px 0;"><div style="background:#f8e3df;border-radius:8px;padding:12px 14px;font:12px/1.55 {{ sans }};color:#7a2b20;"><b>Atenção:</b> vendidos no estado em que se encontram, sem garantia de funcionamento: podem estar com defeito, incompletos ou bloqueados. Só listamos itens de valor de mercado acima de {{ brl(risco_min) }} com {{ '%.0f'|format(risco_desc) }}%+ de desconto. Visite antes do lance.</div></td></tr>
+<tr><td class="px" style="padding:4px 34px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">{{ erows(r_risco[:10]) }}</table></td></tr>
+{%- endif %}
+<tr><td class="px" style="padding:24px 34px 0;"><p style="margin:0;font:12px/1.6 {{ sans }};color:{{ muted }};"><b style="color:{{ ink }};">Como o radar classifica:</b> <b>novo</b> = lacrado, na caixa, sem uso ou de queima de estoque; <b>seminovo/reembalado</b> = o próprio lote diz seminovo, reembalado, caixa aberta, vitrine, recondicionado ou testado e funcionando, sem ser vendido "no estado"; <b>alto risco</b> = devoluções e lotes "no estado", sem garantia. Lotes com defeito descrito (quebrado, trincado, não liga, com avaria, bloqueado, para peças) ficam sempre de fora. Confira o edital antes do lance.</p></td></tr>
 {%- endif %}
 
 {%- if ch and ch.closed %}

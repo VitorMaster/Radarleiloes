@@ -191,12 +191,12 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
     <p class="lead"><b>{{ k.automoveis }} automóveis e {{ k.motos }} motocicletas</b> em leilões oficiais na sua região, com o preço que lotes parecidos realmente alcançaram.</p>
     {% elif radar == 'eletronicos' %}
     <h1>Tecnologia nova <em>abaixo da loja</em>.</h1>
-    <p class="lead">Celulares, notebooks, computadores e eletrônicos em leilão. <b>Regra única: só itens novos</b> — lacrados, na caixa ou de estoque de fábrica. Devoluções e usados ficam de fora.</p>
+    <p class="lead">Celulares, notebooks, computadores e eletrônicos em leilão, por condição: <b>novos</b>, <b>seminovos e reembalados</b> com estado descrito no lote e, à parte, <b>devoluções de alto risco</b> com desconto acima de {{ '%.0f'|format(risco_desc) }}%.</p>
     {% else %}
     <h1>Onde o desconto <em>encontra</em> a decisão.</h1>
     <p class="lead">Varredura completa: <b>{{ k.total }} imóveis em leilão</b> na sua região, com desconto, ocupação e risco jurídico avaliados, entre <b>{{ '{:,}'.format(k.monitored).replace(',', '.') }} lotes monitorados</b> em fontes oficiais.</p>
     {% endif %}
-    {% if radar == 'eletronicos' %}<div class="area-tag"><span>Todo o Brasil</span><span>·</span><span>Somente itens novos</span></div>
+    {% if radar == 'eletronicos' %}<div class="area-tag"><span>Todo o Brasil</span><span>·</span><span>Novos · seminovos · alto risco</span></div>
     {% else %}<div class="area-tag"><span>Espírito Santo inteiro</span><span>·</span><span>MG e BA no entorno de {{ base }}</span></div>{% endif %}
   </div>
   <div class="kpi-band">
@@ -207,9 +207,9 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
     <div class="kpi"><div class="v">{{ k.arrematados }}</div><div class="l">preços<br>realizados</div></div>
     {% elif radar == 'eletronicos' %}
     <div class="kpi"><div class="v">{{ k.el_total }}</div><div class="l">itens novos<br>em leilão</div></div>
-    <div class="kpi"><div class="v">{{ pct(k.el_avgd) }}<small>%</small></div><div class="l">desconto médio<br>sobre o mercado</div></div>
-    <div class="kpi"><div class="v" style="font-size:17pt">{{ brl(k.el_minp) if k.el_minp else '—' }}</div><div class="l">lances a<br>partir de</div></div>
-    <div class="kpi"><div class="v">{{ k.el_kinds }}</div><div class="l">tipos de<br>aparelho</div></div>
+    <div class="kpi"><div class="v">{{ k.el_semi }}</div><div class="l">seminovos /<br>reembalados</div></div>
+    <div class="kpi"><div class="v">{{ k.el_risco }}</div><div class="l">devoluções<br>alto risco</div></div>
+    <div class="kpi"><div class="v">{{ pct(k.el_avgd) }}<small>%</small></div><div class="l">desconto médio<br>dos novos</div></div>
     {% else %}
     <div class="kpi"><div class="v">{{ k.total }}</div><div class="l">imóveis na<br>sua área</div></div>
     <div class="kpi"><div class="v">{{ k.d40 }}</div><div class="l">com 40% ou mais<br>de desconto</div></div>
@@ -284,13 +284,13 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
 {% for pair in highlights|batch(2) %}
 <section class="page light">
   <div class="pad">
-    <div class="hl-head"><div><div class="eyebrow" style="color: var(--gold-deep)">02 · Seleção do Radar</div><h2 style="margin-top:3mm">{{ 'Eletrônicos' if radar == 'eletronicos' else 'Destaques' }} <em>{{ 'novos da edição' if radar == 'eletronicos' else 'da edição' }}</em></h2></div>
+    <div class="hl-head"><div><div class="eyebrow" style="color: var(--gold-deep)">02 · Seleção do Radar</div><h2 style="margin-top:3mm">{{ 'Eletrônicos' if radar == 'eletronicos' else 'Destaques' }} <em>{{ 'em destaque' if radar == 'eletronicos' else 'da edição' }}</em></h2></div>
       <div class="eyebrow" style="color: var(--muted)">{{ loop.index }} / {{ loop.length }}</div></div>
     {% for h in pair %}
     <article class="card">
       <div class="photo{{ '' if h.img_uri else ' nophoto' }}"{% if h.img_uri %} style="background-image:url('{{ h.img_uri }}')"{% endif %}>
         {% if not h.img_uri %}<div class="nophoto-tag">Foto não divulgada pela fonte</div>{% endif %}
-        <div class="idx">Nº {{ '%02d'|format(highlights.index(h) + 1) }} · {{ (klabel.get(h.kind, 'Eletrônico') ~ ' novo') if radar == 'eletronicos' else uf_names.get(h.uf, h.uf) }}</div>
+        <div class="idx">Nº {{ '%02d'|format(highlights.index(h) + 1) }} · {{ (klabel.get(h.kind, 'Eletrônico') ~ ' · ' ~ cond_label.get(h.condition or 'novo', 'Novo')|lower) if radar == 'eletronicos' else uf_names.get(h.uf, h.uf) }}</div>
         {% if h.discount_pct %}<div class="disc"><b>-{{ pct(h.discount_pct) }}%</b><span>desconto</span></div>{% endif %}
         <div class="over"><h3>{{ h.title }}</h3><p>{% if h.neighborhood %}{{ h.neighborhood }} · {% endif %}{{ h.city }}/{{ h.uf }}</p></div>
       </div>
@@ -301,7 +301,7 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
           {% if h.appraisal_value %}<div class="was">{{ 'Valor de mercado' if h.source_id == 'kwara' else 'Avaliação' }} <s>{{ brl(h.appraisal_value) }}</s></div>
           {% if h.min_bid and h.appraisal_value > h.min_bid %}<div class="save">{{ brl(h.appraisal_value - h.min_bid) }} abaixo {{ 'do mercado' if h.source_id == 'kwara' else 'da avaliação' }}</div>{% endif %}{% endif %}
           <div class="pills">
-            {% if radar == 'eletronicos' %}<span class="pill p-des">Novo</span>{% else %}
+            {% if radar == 'eletronicos' %}<span class="pill {{ {'novo': 'p-des', 'seminovo': 'p-none', 'risco': 'p-alto'}.get(h.condition or 'novo') }}">{{ cond_label.get(h.condition or 'novo', 'Novo') }}</span>{% else %}
             <span class="pill p-{{ h.risk_level or 'none' }}">{{ {'baixo': 'Risco baixo', 'medio': 'Risco médio', 'alto': 'Risco alto'}.get(h.risk_level, 'Risco a confirmar') }}</span>
             {% if h.occupied == 0 %}<span class="pill p-des">Desocupado</span>{% elif h.occupied == 1 %}<span class="pill p-ocu">Ocupado</span>{% endif %}
             {% if h.judicial == 0 %}<span class="pill p-none">Extrajudicial</span>{% elif h.judicial == 1 %}<span class="pill p-none">Judicial</span>{% endif %}
@@ -315,7 +315,7 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
             <div><span>Encerra</span>{{ fmt_date(h.auction_date) or '—' }}</div>
             <div><span>Retirada</span>{{ h.city or '—' }}/{{ h.uf or '—' }}</div>
             <div><span>Fonte</span>{{ src.get(h.source_id, h.source_id) }}</div>
-            <div style="grid-column: span 2"><span>Por que é novo</span>{{ (h.condition_proof or '—')|capitalize }}</div>
+            <div style="grid-column: span 2"><span>Condição</span>{{ (h.condition_proof or '—')|capitalize }}</div>
           </div>
           <a class="cta-link" href="{{ h.url }}">Ver lote →</a>
           {% else %}
@@ -413,24 +413,41 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
 
 {% if radar == 'eletronicos' %}
 <!-- ============ ELETRÔNICOS: LISTA ============ -->
+{% macro etable(rows, empty) %}
+    <table class="vt">
+      <tr><th>Item</th><th>Retirada</th><th class="r">Encerra</th><th class="r">Referência</th><th class="r">Lance atual</th></tr>
+      {% for v in rows %}
+      <tr><td><a href="{{ v.url }}" style="color: inherit; text-decoration: none;"><div class="ttl">{{ v.title }}</div></a><div class="sub">{{ klabel.get(v.kind, 'Eletrônico') }} · {{ src.get(v.source_id, v.source_id) }} · {{ (v.condition_proof or '')|capitalize }}</div></td>
+        <td>{{ v.city or '—' }}/{{ v.uf or '—' }}</td><td class="r">{{ fmt_date(v.auction_date) or '—' }}</td>
+        <td class="r" style="color: var(--muted)">{{ brl(v.market_value or v.appraisal_value) if (v.market_value or v.appraisal_value) else '—' }}</td><td class="r" style="font-weight:600">{{ brl(v.min_bid) }}{% if v.discount_pct and v.discount_pct > 0 %}<div class="sub">-{{ pct(v.discount_pct) }}%</div>{% endif %}</td></tr>
+      {% else %}
+      <tr><td colspan="5" style="color: var(--muted); padding: 5mm 0">{{ empty }}</td></tr>
+      {% endfor %}
+    </table>
+{% endmacro %}
 <section class="page light">
   <div class="pad">
     <div class="eyebrow" style="color: var(--gold-deep)">Lista completa</div>
-    <h2 class="section-title">Todos os eletrônicos <em style="color: var(--gold-deep)">novos</em></h2>
-    <p class="section-lead">Somente lotes com evidência de que são novos. Devoluções (logística reversa), usados, "no estado", vitrine e itens com defeito são descartados automaticamente.</p>
-    <table class="vt">
-      <tr><th>Item</th><th>Retirada</th><th class="r">Encerra</th><th class="r">Referência</th><th class="r">Lance atual</th></tr>
-      {% for v in items[:16] %}
-      <tr><td><a href="{{ v.url }}" style="color: inherit; text-decoration: none;"><div class="ttl">{{ v.title }}</div></a><div class="sub">{{ klabel.get(v.kind, 'Eletrônico') }} · {{ src.get(v.source_id, v.source_id) }} · {{ (v.condition_proof or '')|capitalize }}</div></td>
-        <td>{{ v.city or '—' }}/{{ v.uf or '—' }}</td><td class="r">{{ fmt_date(v.auction_date) or '—' }}</td>
-        <td class="r" style="color: var(--muted)">{{ brl(v.market_value or v.appraisal_value) if (v.market_value or v.appraisal_value) else '—' }}</td><td class="r" style="font-weight:600">{{ brl(v.min_bid) }}</td></tr>
-      {% else %}
-      <tr><td colspan="5" style="color: var(--muted); padding: 6mm 0">Nenhum eletrônico novo em leilão nesta edição. As fontes foram verificadas, mas todos os lotes encontrados eram devoluções, usados ou vendidos "no estado".</td></tr>
-      {% endfor %}
-    </table>
+    <h2 class="section-title">Eletrônicos <em style="color: var(--gold-deep)">novos</em></h2>
+    <p class="section-lead">Lacrados, na caixa, sem uso ou de queima de estoque, sem nenhum sinal de uso.</p>
+    {{ etable(items[:9], 'Nenhum eletrônico novo em leilão nesta edição.') }}
+    <h2 class="section-title" style="margin-top:9mm">Seminovos <em style="color: var(--gold-deep)">e reembalados</em></h2>
+    <p class="section-lead">O próprio lote informa seminovo, reembalado, caixa aberta, vitrine, recondicionado ou testado e funcionando, e não é vendido "no estado".</p>
+    {{ etable(items_semi[:7], 'Nenhum lote seminovo ou reembalado com estado descrito nesta edição.') }}
   </div>
   {%- set pg.n = pg.n + 1 -%}{{ folio(pg.n) }}
 </section>
+{% if items_risco %}
+<section class="page light">
+  <div class="pad">
+    <div class="eyebrow" style="color: #b6412f">Alto risco</div>
+    <h2 class="section-title">Devoluções de loja <em style="color: var(--gold-deep)">com desconto alto</em></h2>
+    <p class="section-lead"><b>Vendidos no estado em que se encontram, sem garantia de funcionamento</b>: podem estar com defeito, incompletos ou bloqueados. Só entram itens com valor de mercado acima de {{ brl(risco_min) }} e {{ '%.0f'|format(risco_desc) }}%+ de desconto. Visite o lote antes do lance e calcule a perda possível.</p>
+    {{ etable(items_risco[:14], '') }}
+  </div>
+  {%- set pg.n = pg.n + 1 -%}{{ folio(pg.n) }}
+</section>
+{% endif %}
 {% endif %}
 
 <!-- ============ CONTRACAPA ============ -->
@@ -440,7 +457,7 @@ p.back { font: 300 11.5pt/1.6 'Inter'; color: rgba(243,237,226,.78); max-width: 
     <div class="brand"><i></i>Radar Leilões · {{ radar_nome }}</div>
     <div class="method" style="margin-top: 26mm; max-width: 150mm;">
       {% if radar == 'eletronicos' %}
-      <div><h5>Só itens novos</h5><p>Entram apenas lotes lacrados, na caixa, sem uso ou de queima de estoque. Devoluções e usados são descartados.</p></div>
+      <div><h5>Três faixas</h5><p>Novos (lacrados, na caixa), seminovos/reembalados com estado descrito no lote e devoluções de alto risco só com desconto alto. Lotes com defeito descrito são descartados.</p></div>
       <div><h5>Fontes identificadas</h5><p>Leiloeiros oficiais (Kwara, Mega Leilões). Cada item leva ao lote original, com o local de retirada.</p></div>
       <div><h5>Valor de mercado</h5><p>Quando a fonte informa o preço de varejo, o radar calcula o desconto do lance atual.</p></div>
       {% elif radar == 'veiculos' %}
