@@ -83,7 +83,7 @@
 <!-- KPIs -->
 {%- if upd and ch %}
   {%- if radar == 'veiculos' %}{%- set kp = [(ch.new_veh.automovel|length, 'automóveis<br>novos'), (ch.new_veh.moto|length, 'motos<br>novas'), (ch.drops|length, 'quedas<br>de preço'), (ch.closed|length, 'lotes<br>encerrados')] -%}
-  {%- else %}{%- set kp = [(ch.new_items|length, ('imóveis' if radar == 'imoveis' else 'eletrônicos') ~ '<br>novos'), (ch.drops|length, 'quedas<br>de preço'), (ch.closed|length, 'lotes<br>encerrados'), (k.total if radar == 'imoveis' else k.el_total, 'abertos<br>no radar')] -%}{%- endif %}
+  {%- else %}{%- set kp = [(ch.new_items|length, ('imóveis<br>novos' if radar == 'imoveis' else 'lotes novos<br>no radar')), (ch.drops|length, 'quedas<br>de preço'), (ch.closed|length, 'lotes<br>encerrados'), (k.total if radar == 'imoveis' else k.el_total + k.el_semi + k.el_risco, 'abertos<br>no radar')] -%}{%- endif %}
 {%- elif radar == 'veiculos' %}
   {%- set kp = [(k.automoveis, 'automóveis<br>em leilão'), (k.motos, 'motos<br>em leilão'), (k.editais, 'editais<br>oficiais'), (k.arrematados, 'preços<br>realizados')] -%}
 {%- elif radar == 'eletronicos' %}
@@ -244,7 +244,7 @@
 <tr><td class="px" style="padding:12px 34px 0;"><div style="background:#f8e3df;border-radius:8px;padding:12px 14px;font:12px/1.55 {{ sans }};color:#7a2b20;"><b>Atenção:</b> vendidos no estado em que se encontram, sem garantia de funcionamento: podem estar com defeito, incompletos ou bloqueados. Só listamos itens de valor de mercado acima de {{ brl(risco_min) }} com {{ '%.0f'|format(risco_desc) }}%+ de desconto. Visite antes do lance.</div></td></tr>
 <tr><td class="px" style="padding:4px 34px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">{{ erows(r_risco[:10]) }}</table></td></tr>
 {%- endif %}
-<tr><td class="px" style="padding:24px 34px 0;"><p style="margin:0;font:12px/1.6 {{ sans }};color:{{ muted }};"><b style="color:{{ ink }};">Como o radar classifica:</b> <b>novo</b> = lacrado, na caixa, sem uso ou de queima de estoque; <b>seminovo/reembalado</b> = o próprio lote diz seminovo, reembalado, caixa aberta, vitrine, recondicionado ou testado e funcionando, sem ser vendido "no estado"; <b>alto risco</b> = devoluções e lotes "no estado", sem garantia. Lotes com defeito descrito (quebrado, trincado, não liga, com avaria, bloqueado, para peças) ficam sempre de fora. Confira o edital antes do lance.</p></td></tr>
+<tr><td class="px" style="padding:24px 34px 0;"><p style="margin:0;font:12px/1.6 {{ sans }};color:{{ muted }};"><b style="color:{{ ink }};">Como o radar classifica: novo</b> = lacrado, na caixa, sem uso ou de queima de estoque; <b>seminovo/reembalado</b> = o próprio lote diz seminovo, reembalado, caixa aberta, vitrine, recondicionado ou testado e funcionando, sem ser vendido "no estado"; <b>alto risco</b> = devoluções e lotes "no estado", sem garantia. Lotes com defeito descrito (quebrado, trincado, não liga, com avaria, bloqueado, para peças) ficam sempre de fora. Confira o edital antes do lance.</p></td></tr>
 {%- endif %}
 
 {%- if ch and ch.closed %}
