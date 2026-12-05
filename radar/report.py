@@ -569,6 +569,13 @@ def _subject(radar: str, mode: str, k: dict, ch: dict | None, d: str) -> str:
     if mode == "semanal":
         n = len(ch["new_items"]) if ch else 0
         resumo = {0: "sem novidades na semana", 1: "1 novidade na semana"}.get(n, f"{n} novidades na semana")
+        if radar == "eletronicos" and n:
+            by = {c: sum(1 for x in ch["new_items"] if (x.get("condition") or "novo") == c) for c in ("novo", "seminovo", "risco")}
+            parts = [f"{v} {um if v == 1 else varios}" for v, um, varios in (
+                (by["novo"], "eletrônico novo", "eletrônicos novos"),
+                (by["seminovo"], "seminovo/reembalado", "seminovos/reembalados"),
+                (by["risco"], "devolução de alto risco", "devoluções de alto risco")) if v]
+            resumo = ", ".join(parts) + " na semana"
         return f"{marca} · Resumo da semana ({d}): {resumo}"
     if radar == "veiculos":
         return f"{marca} · Varredura completa {d}: {k['automoveis']} carros e {k['motos']} motos na sua região"
